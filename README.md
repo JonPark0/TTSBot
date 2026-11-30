@@ -10,8 +10,8 @@
   독일어·이탈리아어는 먼저, 나머지 언어는 앞의 TTS가 실패·일시 중지·한도 초과일 때 **자동 백업**
   → [Google Cloud TTS](#google-cloud-tts)
 
-선택으로, 숫자·단위·영문 약어를 소리 내어 읽는 형태로 바꾸는 **Claude 읽기 전 정규화**를 켤 수 있습니다
-→ [읽기 전 정규화 (Claude)](#읽기-전-정규화-claude).
+선택으로, 숫자·단위·영문 약어를 소리 내어 읽는 형태로 바꾸는 **AI 읽기 전 정규화**를 켤 수 있습니다
+→ [읽기 전 정규화 (AI)](#읽기-전-정규화-ai).
 
 > Cloudflare Workers AI의 `@cf/myshell-ai/melotts` 는 2026-11-20에 서비스가 종료되어(HTTP 410)
 > 제거했습니다. Workers AI에는 한국어·일본어·중국어를 읽는 다른 TTS 모델이 없어 Google이 그 자리를 대신합니다.
@@ -54,7 +54,7 @@
    **Cloud Text-to-Speech API** 하나로 제한 → `GOOGLE_TTS_API_KEY`
 3. 키가 없으면 백업이 없어, 앞의 TTS가 실패한 메시지와 (Gemini가 없을 때) 독일어·이탈리아어 메시지는 읽지 않습니다.
 
-### 4. (선택) 읽기 전 정규화: Claude (Anthropic API)
+### 4. (선택) 읽기 전 정규화: AI (Anthropic, Baze, OpenAI 호환)
 
 1. https://platform.claude.com → **API keys** 에서 키 발급 → `ANTHROPIC_API_KEY`
 2. Console에서 워크스페이스 지출 한도를 걸어 두면 봇의 `TTS_NORMALIZE_DAILY_USD` 와 함께 이중으로 막을 수 있습니다.
@@ -95,7 +95,9 @@ cp .env.example .env
 | `TTS_IDLE_TIMEOUT_MS` | `300000` | 읽을 게 없을 때 음성 채널에서 나가기까지의 시간 |
 | `TTS_READ_CUSTOM_EMOJI_NAMES` | `false` | 커스텀 이모지를 이름으로 읽을지 여부 |
 | `TTS_DAILY_CHAR_LIMIT` | `100000` | 클라우드 TTS 일일 문자 수 상한 (0이면 비활성). 카드로 읽은 메시지는 세지 않음 |
-| `ANTHROPIC_API_KEY` | (없음) | Claude 읽기 전 정규화용 키. 없으면 정규화 없이 읽음 |
+| `LLM_PROVIDER` | 키가 있는 첫 공급자 | 읽기 전 정규화 공급자 `anthropic` / `baze` / `openai` / `none` |
+| `ANTHROPIC_API_KEY` | (없음) | `anthropic`용 키 |
+| `OPENAI_BASE_URL` / `OPENAI_API_KEY` | `https://api.openai.com/v1` / (없음) | `openai`용 주소와 키 |
 | `TTS_NORMALIZE` | `true` | `false` 면 키가 있어도 정규화를 끔 |
 | `TTS_NORMALIZE_MODEL` | `claude-haiku-5-5` | 정규화 모델 |
 | `TTS_NORMALIZE_TIMEOUT_MS` | `1500` | 이 시간 안에 답이 없으면 원문 그대로 읽음 |
@@ -245,10 +247,10 @@ docker compose exec tts-bot node dist/probe.js "Ciao a tutti! Arrivo tra dieci m
 docker compose exec tts-bot node dist/probe.js "你好，这是一个测试。" zh google
 ```
 
-## 읽기 전 정규화 (Claude)
+## 읽기 전 정규화 (AI)
 
-`ANTHROPIC_API_KEY` 가 있으면, 한국어·일본어·중국어 메시지에 숫자·단위·기호·영문이 있을 때 카드 서버나
-Google에 보내기 전에 Claude(`claude-haiku-5-5`)가 읽는 형태로 바꿉니다
+LLM 키가 있으면, 한국어·일본어·중국어 메시지에 숫자·단위·기호·영문이 있을 때 카드 서버나
+Google에 보내기 전에 AI(기본 `claude-haiku-5-5`)가 읽는 형태로 바꿉니다
 (`10km 뛰었다` → `십 킬로미터 뛰었다`, `3개` → `세 개`, `API` → `에이피아이`).
 Gemini는 이런 표현을 스스로 잘 읽으므로 원문을 그대로 보냅니다.
 
@@ -257,15 +259,20 @@ Gemini는 이런 표현을 스스로 잘 읽으므로 원문을 그대로 보냅
 | 상황 | 동작 |
 | --- | --- |
 | 키 없음 / `TTS_NORMALIZE=false` | 정규화 꺼짐 |
-| 바꿀 것이 없는 메시지 (숫자·영문 없음, 영어·독일어·이탈리아어) | Claude를 부르지 않음 |
-| `TTS_NORMALIZE_TIMEOUT_MS`(1.5초) 안에 답 없음 · 429 · 5xx · 네트워크 오류 | 원문, Claude를 **60초간** 건너뜀 (`WARN`) |
+| 바꿀 것이 없는 메시지 (숫자·영문 없음, 영어·독일어·이탈리아어) | AI를 부르지 않음 |
+| `TTS_NORMALIZE_TIMEOUT_MS`(1.5초) 안에 답 없음 · 429 · 5xx · 네트워크 오류 | 원문, **60초간** 건너뜀 (`WARN`) |
+| 크레딧·사용 한도 부족 (Anthropic 잔액 부족 400, 402, 429 insufficient_quota) | 원문, **6시간** 건너뜀 (`ERROR`), 상태에 "크레딧 또는 사용 한도 부족" |
 | 401 / 403 / 404 / 410 / 400 (키 오류, 없어진 모델 등) | 원문, **30분간** 건너뜀 (`ERROR`) |
 | 거절(`refusal`) · 형식이 틀린 답 · 원문의 한글·가나·한자를 지우거나 링크·멘션을 넣은 답 | 그 메시지만 원문 |
 | 오늘 비용 ≥ `TTS_NORMALIZE_DAILY_USD` | 00:00 UTC까지 원문 (하루 한 번 `WARN`) |
 
-- 시작할 때 모델 정보(무료 Models API)를 조회해 키나 모델 ID 문제를 바로 로그에 남깁니다.
+- 공급자는 `LLM_PROVIDER`로 고릅니다. 비워 두면 키가 있는 첫 번째(anthropic, baze, openai 순서)를 씁니다.
+  - `anthropic`: `ANTHROPIC_API_KEY`
+  - `baze`: Gemini TTS에 쓰는 `BAZE_API_KEY`를 그대로 씁니다 (Baze 게이트웨이의 `claude-haiku-5-5`, 같은 단가)
+  - `openai`: OpenAI 호환 서버 `OPENAI_BASE_URL` + `OPENAI_API_KEY` (로컬 서버는 키 없이도 됨), 모델은 `TTS_NORMALIZE_MODEL`
+- 시작할 때 아주 작은 호출을 한 번 해서 키, 모델 ID, 크레딧 문제를 바로 로그에 남깁니다.
 - 같은 문장은 최근 200개까지 캐시해 다시 부르지 않습니다.
-- 메시지 본문이 Anthropic으로 전송됩니다. 서버 구성원에게 알리고, 원하지 않으면 `TTS_NORMALIZE=false` 로 끄세요.
+- 메시지 본문이 선택한 공급자(Anthropic, Baze 등)로 전송됩니다. 서버 구성원에게 알리고, 원하지 않으면 `TTS_NORMALIZE=false` 로 끄세요.
 - 비용: 메시지당 약 $0.0001. 상태와 오늘 비용은 `/tts-channel status` 에서 볼 수 있습니다.
 
 ## 문제 해결
@@ -292,7 +299,7 @@ docker compose cp tts-bot:/tmp/probe-kr.wav ./
 - 슬래시 명령어는 봇이 시작할 때와 새 서버에 들어갈 때 **서버별로 자동 등록**됩니다.
   명령어를 바꿨다면 `docker compose up -d --build` 로 재시작만 하면 바로 반영됩니다.
   (예전에 전역으로 등록된 명령어가 있으면 시작 시 자동으로 지워 중복 표시를 막습니다.)
-- 테스트: `npm test` (네트워크 없이 가짜 응답으로 카드 서버·Gemini·Google·Claude 호출, 백업 전환, 일일 한도를 검사),
+- 테스트: `npm test` (네트워크 없이 가짜 응답으로 카드 서버·Gemini·Google·AI(Anthropic, Baze) 호출, 백업 전환, 일일 한도를 검사),
   `python -m unittest server.test_textnorm` (카드 서버의 텍스트 정규화)
 - 설정과 일일 사용량은 `store.json` 에 저장됩니다 (Docker: named volume `tts-data`,
   로컬: `DATA_DIR`). 내용 확인: `docker compose exec tts-bot cat /app/data/store.json`

@@ -11,7 +11,7 @@ import {
 } from 'discord.js';
 import { config } from './config.ts';
 import { getTtsChannel, setTtsChannel, clearTtsChannel, usageInfo } from './store.ts';
-import { normalizeState } from './text/normalize.ts';
+import { normalizeState, normalizeCooldownReason, normalizeBackendLabel } from './text/normalize.ts';
 
 const TEXT_CHANNEL_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
 
@@ -118,7 +118,7 @@ export async function handleInteraction(interaction: Interaction) {
             ? ` (오늘 ${usage.googleChars.toLocaleString()} / ${usage.googleLimit.toLocaleString()}자)`
             : '')
         : '• Google 음성: 없음 (GOOGLE_TTS_API_KEY 없음, 독일어·이탈리아어는 Gemini만)',
-      `• 읽기 전 정규화(Claude): ${normalizeStatus(usage.normalizeUsd, usage.normalizeUsdLimit)}`,
+      `• 읽기 전 정규화(AI): ${normalizeStatus(usage.normalizeUsd, usage.normalizeUsdLimit)}`,
     ];
     return interaction.reply({ content: lines.join('\n'), flags: MessageFlags.Ephemeral });
   }
@@ -138,9 +138,9 @@ function providerChain(): string {
 
 function normalizeStatus(usd: number, limit: number): string {
   const state = normalizeState();
-  if (state === 'disabled') return '꺼짐 (ANTHROPIC_API_KEY 없음 또는 TTS_NORMALIZE=false)';
+  if (state === 'disabled') return '꺼짐 (API 키 없음 또는 TTS_NORMALIZE=false)';
   const spent = `오늘 $${usd.toFixed(4)}` + (limit > 0 ? ` / $${limit}` : '');
-  if (state === 'cooldown') return `일시 중지 (API 오류, 원문 그대로 읽음) · ${spent}`;
+  if (state === 'cooldown') return `일시 중지 (${normalizeCooldownReason() || 'API 오류'}, 원문 그대로 읽음) · ${spent}`;
   if (state === 'budget') return `오늘 예산 소진 (원문 그대로 읽음) · ${spent}`;
-  return `\`${config.normalizeModel}\` · ${spent}`;
+  return `\`${normalizeBackendLabel()}\` · ${spent}`;
 }

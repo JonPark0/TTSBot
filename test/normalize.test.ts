@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { setTestEnv, installFetch, LOCAL_URL, type FetchState } from './helpers.ts';
 
 // Card server first, with Claude's read-aloud rewrite in front of it; Gemini as the fallback.
-setTestEnv({ LOCAL_TTS_URL: LOCAL_URL, BAZE_API_KEY: 'baze-test-key', ANTHROPIC_API_KEY: 'sk-ant-test' });
+setTestEnv({ LOCAL_TTS_URL: LOCAL_URL, BAZE_API_KEY: 'baze-test-key', ANTHROPIC_API_KEY: 'sk-ant-test', LLM_PROVIDER: 'anthropic' });
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-22T01:00:00Z') });
 
 const { initStore, usageInfo, addNormalizeUsd } = await import('../src/store.ts');
@@ -32,28 +32,29 @@ test('a rewrite must keep the original Hangul / kana / Han and add no links or m
   assert.equal(acceptRewrite('10분', '십 분'.repeat(40)), false);
 });
 
-test('the startup probe leaves the rewrite on when the key and model are fine', async () => {
+test('the startup probe makes one small call and leaves the rewrite on when it works', async () => {
   await probeNormalizer();
   assert.equal(normalizeState(), 'on');
+  assert.equal(calls.anthropic, 1);
 });
 
 test('the card server gets the rewritten text, its cost is recorded, and a repeat is cached', async () => {
   assert.equal((await synthesize('ㅇㅋ 10분 뒤에 들어갈게', 'kr')).provider, 'local');
-  assert.equal(calls.anthropic, 1);
+  assert.equal(calls.anthropic, 2);
   assert.equal(lastLocalText(), 'ㅇㅋ 십 분 뒤에 들어갈게');
-  const body = calls.anthropicBodies[0] as unknown as Record<string, unknown>;
+  const body = calls.anthropicBodies[1] as unknown as Record<string, unknown>;
   assert.deepEqual(body.thinking, { type: 'disabled' });
-  assert.match(calls.anthropicBodies[0].messages[0].content, /<message>\nㅇㅋ 10분 뒤에 들어갈게\n<\/message>/);
-  // 1000 input + 200 output tokens at $0.10 / $0.50 per MTok.
-  assert.ok(Math.abs(usageInfo().normalizeUsd - 0.0002) < 1e-12);
+  assert.match(calls.anthropicBodies[1].messages[0].content, /<message>\nㅇㅋ 10분 뒤에 들어갈게\n<\/message>/);
+  // 1000 input + 200 output tokens at $0.10 / $0.50 per MTok, for the probe and this call.
+  assert.ok(Math.abs(usageInfo().normalizeUsd - 0.0004) < 1e-12);
 
   await synthesize('ㅇㅋ 10분 뒤에 들어갈게', 'kr');
-  assert.equal(calls.anthropic, 1, 'the second identical message is served from the cache');
+  assert.equal(calls.anthropic, 2, 'the second identical message is served from the cache');
 });
 
 test('text without anything to rewrite never reaches Claude', async () => {
   await synthesize('안녕하세요', 'kr');
-  assert.equal(calls.anthropic, 1);
+  assert.equal(calls.anthropic, 2);
   assert.equal(lastLocalText(), '안녕하세요');
 });
 
