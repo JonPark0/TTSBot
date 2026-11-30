@@ -85,6 +85,22 @@ function ttsProvider(): TtsProvider {
   return provider;
 }
 
+function normalizeProvider(): 'anthropic' | 'baze' | 'openai' | 'none' {
+  const fallback = process.env.ANTHROPIC_API_KEY
+    ? 'anthropic'
+    : process.env.BAZE_API_KEY
+      ? 'baze'
+      : process.env.OPENAI_API_KEY
+        ? 'openai'
+        : 'none';
+  const value = optional('LLM_PROVIDER', fallback).toLowerCase();
+  if (value !== 'anthropic' && value !== 'baze' && value !== 'openai' && value !== 'none') {
+    console.error(`[config] LLM_PROVIDER must be anthropic, baze, openai or none (got "${value}")`);
+    process.exit(1);
+  }
+  return value;
+}
+
 export const config = {
   // Discord
   discordToken: required('DISCORD_TOKEN'),
@@ -136,6 +152,11 @@ export const config = {
   // Optional and failsafe: without a key, or while the API is failing or the daily budget is spent,
   // the text is read as it is.
   anthropicApiKey: optional('ANTHROPIC_API_KEY', ''),
+  // anthropic | baze | openai | none. Empty = the first of anthropic / baze / openai whose key is set.
+  // baze reuses BAZE_API_KEY / BAZE_BASE_URL (the same gateway as Gemini TTS, OpenAI-compatible).
+  normalizeProvider: normalizeProvider(),
+  openaiBaseUrl: optional('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+  openaiApiKey: optional('OPENAI_API_KEY', ''),
   normalizeEnabled: boolean('TTS_NORMALIZE', true),
   normalizeModel: optional('TTS_NORMALIZE_MODEL', 'claude-haiku-5-5'),
   normalizeTimeoutMs: number('TTS_NORMALIZE_TIMEOUT_MS', 1500),

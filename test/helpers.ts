@@ -12,6 +12,8 @@ export function setTestEnv(extra: Record<string, string> = {}) {
     DISCORD_TOKEN: 'test',
     DISCORD_CLIENT_ID: 'test',
     ANTHROPIC_API_KEY: '',
+    // the read-aloud rewrite stays off unless a test turns it on
+    LLM_PROVIDER: 'none',
     BAZE_BASE_URL: BAZE_URL,
     DATA_DIR: mkdtempSync(path.join(tmpdir(), 'ttsbot-test-')),
     LOG_LEVEL: 'error',
@@ -54,6 +56,8 @@ export interface FetchState {
   /** 'ok' answers with `anthropicText` (default: a fixed Korean rewrite). */
   anthropic?: 'ok' | 'refusal' | 'network' | number;
   anthropicText?: string;
+  /** OpenAI-compatible chat completions on the Baze URL: 'ok' answers with `anthropicText` */
+  chat?: 'ok' | number;
 }
 
 export interface FetchCalls {
@@ -68,6 +72,8 @@ export interface FetchCalls {
   googleTexts: string[];
   anthropic: number;
   anthropicBodies: { messages: { content: string }[] }[];
+  chat: number;
+  chatBodies: { model: string; messages: { role: string; content: string }[]; response_format?: unknown }[];
 }
 
 /**
@@ -86,6 +92,8 @@ export function installFetch(state: FetchState): FetchCalls {
     googleTexts: [],
     anthropic: 0,
     anthropicBodies: [],
+    chat: 0,
+    chatBodies: [],
   };
   globalThis.fetch = async (url, init) => {
     if (String(url).startsWith(LOCAL_URL)) {
@@ -103,6 +111,20 @@ export function installFetch(state: FetchState): FetchCalls {
         return new Response(`{"error":"status ${mode}"}`, { status: mode, headers: { 'content-type': 'application/json' } });
       }
       return new Response(fakeWav(), { status: 200, headers: { 'content-type': 'audio/wav', 'x-tts-gen-ms': '180' } });
+    }
+    if (String(url).startsWith(BAZE_URL) && String(url).includes('/chat/completions')) {
+      calls.chat++;
+      calls.chatBodies.push(JSON.parse(String(init?.body)));
+      const mode = state.chat ?? 'ok';
+      const json = { 'content-type': 'application/json' };
+      if (typeof mode === 'number') {
+        return new Response(`{"error":{"message":"status ${mode}"}}`, { status: mode, headers: json });
+      }
+      const content = JSON.stringify({ text: state.anthropicText ?? 'ㅇㅋ 십 분 뒤에 들어갈게' });
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 200 } }),
+        { status: 200, headers: json },
+      );
     }
     if (String(url).startsWith(BAZE_URL)) {
       calls.baze++;
