@@ -16,14 +16,13 @@ services:
       DATA_DIR: /app/data
     volumes:
       # Persists the per-guild TTS channel config and the daily usage counter.
-      # A named volume avoids host/container UID permission mismatches.
-      # Inspect it with:  docker compose exec tts-bot cat /app/data/store.json
-      - tts-data:/app/data
+      # A host folder, not a named volume (DB 규칙 v1, JonPark0/docker_dev_conventions):
+      # `docker system prune --volumes` / `down -v` can't remove it. ./data comes with the
+      # clone (data/.gitkeep), so it belongs to the deploy user (UID 1000 = `node` in the image).
+      # Inspect it with:  cat data/store.json
+      - ./data:/app/data
     # The bot only makes outbound connections — no ports need to be published.
     # Lets LOCAL_TTS_URL=http://host.docker.internal:8850 reach the card server on this host
     # (built in on Docker Desktop; this line adds it on Linux).
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
-volumes:
-  tts-data:
