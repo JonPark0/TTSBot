@@ -67,7 +67,7 @@ cp .env.example .env
 # .env 를 열어 값 채우기
 ```
 
-설정/사용량 파일(`store.json`)은 Docker named volume `tts-data` 에 저장됩니다.
+설정/사용량 파일(`store.json`)은 저장소의 `./data` 폴더에 저장됩니다 (컨테이너의 `/app/data`).
 로컬(비-Docker) 실행 시에는 `DATA_DIR`(기본 `./data`) 경로에 저장됩니다.
 
 주요 환경 변수:
@@ -301,5 +301,5 @@ docker compose cp tts-bot:/tmp/probe-kr.wav ./
   (예전에 전역으로 등록된 명령어가 있으면 시작 시 자동으로 지워 중복 표시를 막습니다.)
 - 테스트: `npm test` (네트워크 없이 가짜 응답으로 카드 서버·Gemini·Google·AI(Anthropic, Baze) 호출, 백업 전환, 일일 한도를 검사),
   `python -m unittest server.test_textnorm` (카드 서버의 텍스트 정규화)
-- 설정과 일일 사용량은 `store.json` 에 저장됩니다 (Docker: named volume `tts-data`,
-  로컬: `DATA_DIR`). 내용 확인: `docker compose exec tts-bot cat /app/data/store.json`
+- 설정과 일일 사용량은 `store.json` 에 저장됩니다 (Docker: `./data`,
+  로컬: `DATA_DIR`). 내용 확인: `cat data/store.json`
