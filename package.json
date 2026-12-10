@@ -22,14 +22,8 @@
     "discord.js": "^14.28.1",
     "opusscript": "^0.1.1"
   },
-  "optionalDependencies": {
-    "@discordjs/opus": "^0.11.0"
-  },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2"
-  },
-  "overrides": {
-    "tar": "^8.0.0"
   }
 }

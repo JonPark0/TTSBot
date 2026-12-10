@@ -1,10 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# ── Stage 1: install dependencies and compile TypeScript (needs a toolchain for @discordjs/opus) ──
+# ── Stage 1: install dependencies and compile TypeScript ──
+# Opus is encoded by the pure-JS opusscript, so no build toolchain is needed.
 FROM node:26-bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      python3 make g++ ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
