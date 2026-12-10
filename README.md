@@ -139,8 +139,8 @@ npm start       # node dist/index.js
 > 상대 경로 import 에 `.ts` 확장자, 타입만 가져올 때 `import type`, `enum`·`namespace`·생성자 매개변수 프로퍼티 금지.
 
 > Opus 인코딩은 순수 JS 구현인 `opusscript` 로 동작하므로 별도 빌드 도구가 필요 없습니다.
-> 빌드 도구(예: Visual Studio Build Tools)가 있으면 더 빠른 네이티브 `@discordjs/opus`
-> (optional dependency)가 자동으로 사용됩니다.
+> 네이티브 `@discordjs/opus` 는 쓰지 않습니다. 설치 도구(node-pre-gyp)가 의존하는 `tar` 7.x 의
+> 취약점이 8.x 에서만 고쳐졌는데, 8.x 에서는 설치 자체가 깨지기 때문입니다 (2026-12).
 
 ## 사용법
 
