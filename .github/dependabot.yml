@@ -1,0 +1,29 @@
+version: 2
+
+# 월 1회 버전 업데이트. 묶어서 생태계마다 PR 하나로 받는다.
+# 보안 업데이트는 리포 설정에서 켜져 있으면 권고가 나올 때 따로 온다.
+# docker는 넣지 않았다: 이미지 태그가 메이저만 고정하고(node:26 등) 메이저는 손으로 올린다.
+# server/requirements.txt의 supertonic은 버전을 고정해 두었으므로 손으로 올린다.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # @types/node 메이저는 package.json engines, Dockerfile의 node 버전과 함께 손으로 올린다.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    groups:
+      actions:
+        patterns: ['*']
